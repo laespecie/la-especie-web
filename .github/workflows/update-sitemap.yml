@@ -1,0 +1,34 @@
+name: Actualizar Sitemap SEO
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'content/posts/*.json'
+
+permissions:
+  contents: write
+
+jobs:
+  update-sitemap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Generar sitemap.xml
+        run: node scripts/generate-sitemap.js
+
+      - name: Guardar sitemap.xml actualizado
+        run: |
+          git config user.name "La Especie Bot"
+          git config user.email "bot@laespecie.cl"
+          git add sitemap.xml
+          git commit -m "chore(seo): Actualizar sitemap.xml" || exit 0
+          git push

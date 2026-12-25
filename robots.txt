@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /social-drafts/
+
+Sitemap: https://laespecie.cl/sitemap.xml
