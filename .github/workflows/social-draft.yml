@@ -1,0 +1,101 @@
+name: Generar Borrador para Redes Sociales
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'content/posts/*.json'
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  generate-social-draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detectar notas nuevas
+        id: detect
+        run: |
+          NEW_POSTS=$(git diff --name-only --diff-filter=A HEAD~1 HEAD -- 'content/posts/*.json' || true)
+          echo "files=$NEW_POSTS" >> $GITHUB_OUTPUT
+
+      - name: Configurar Node.js
+        if: steps.detect.outputs.files != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar sharp para generar placa
+        if: steps.detect.outputs.files != ''
+        run: npm install --no-save sharp
+
+      - name: Generar kits sociales
+        if: steps.detect.outputs.files != ''
+        id: generate
+        run: |
+          SLUGS=""
+          for f in ${{ steps.detect.outputs.files }}; do
+            node scripts/generate-social-kit.js "$f"
+            SLUG=$(basename "$f" .json)
+            SLUGS="$SLUGS $SLUG"
+          done
+          echo "slugs=$(echo $SLUGS | xargs)" >> $GITHUB_OUTPUT
+
+      - name: Guardar borradores en el repositorio
+        if: steps.detect.outputs.files != ''
+        run: |
+          git config user.name "La Especie Bot"
+          git config user.email "bot@laespecie.cl"
+          git add social-drafts/
+          git commit -m "chore(social): Generar borrador de redes para ${{ steps.generate.outputs.slugs }}" || exit 0
+          git push
+
+      - name: Crear Issue de revisión en GitHub
+        if: steps.detect.outputs.files != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const slugs = '${{ steps.generate.outputs.slugs }}'.split(/\s+/).filter(Boolean);
+
+            for (const slug of slugs) {
+              const draft = JSON.parse(fs.readFileSync(`social-drafts/${slug}.json`, 'utf8'));
+              const body = [
+                `<!-- social-slug:${slug} -->`,
+                `## Borrador listo para revisión 🐾`,
+                ``,
+                `**Nota:** [${draft.title}](${draft.articleUrl})`,
+                ``,
+                `### Vista previa de la placa (Instagram / Facebook)`,
+                `![Placa Social](https://raw.githubusercontent.com/${context.repo.owner}/${context.repo.repo}/main/social-drafts/${slug}.jpg)`,
+                ``,
+                `### Texto propuesto para Instagram`,
+                '```text',
+                draft.captionInstagram,
+                '```',
+                ``,
+                `### Texto propuesto para Facebook`,
+                '```text',
+                draft.captionFacebook,
+                '```',
+                ``,
+                `---`,
+                `👉 **¿Todo listo?** Comenta \`/publicar\` en este Issue para enviarlo a **Instagram y Facebook**.`,
+                `*(Si no comentas nada, no se publicará en ninguna red social).*`
+              ].join('\n');
+
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: `[Borrador Redes] ${draft.title}`,
+                body,
+                labels: ['social-draft']
+              });
+            }
