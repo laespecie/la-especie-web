@@ -7,8 +7,16 @@
       "destination": "/admin/index.html"
     },
     {
+      "source": "/articulo",
+      "destination": "/api/articulo"
+    },
+    {
+      "source": "/articulo.html",
+      "destination": "/api/articulo"
+    },
+    {
       "source": "/20:id",
-      "destination": "/articulo?id=20:id"
+      "destination": "/api/articulo?id=20:id"
     }
   ]
 }
